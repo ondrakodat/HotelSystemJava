@@ -5,6 +5,7 @@ import com.kodat.complexhotelsystem.dtos.ReservationDto;
 import com.kodat.complexhotelsystem.interfaces.Iservices.IReservationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -15,9 +16,7 @@ public class ReservationController {
     private final IReservationService reservationService;
 
     @PutMapping("/create")
-    public ReservationDto createReservation(CreateReservationDto dto){
-        reservationService.createOrEditReservation(dto);
-
-        return null;
+    public ReservationDto createReservation(@RequestBody CreateReservationDto dto){
+        return reservationService.createOrEditReservation(dto);
     }
 }

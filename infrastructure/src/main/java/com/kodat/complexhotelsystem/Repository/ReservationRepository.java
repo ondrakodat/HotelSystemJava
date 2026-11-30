@@ -25,6 +25,6 @@ public class ReservationRepository implements IReservationRepository {
     }
 
     public boolean checkIfThereIsNoTimeColidationWithReservation(Long roomId, LocalDateTime newEnd, LocalDateTime newStart){
-        return jpaRepository.existsByRoom_IdAndCheckInBeforeAndPlannedCheckOutAfter(roomId, newEnd, newStart);
+        return !jpaRepository.existsByRoom_IdAndCheckInBeforeAndPlannedCheckOutAfter(roomId, newEnd, newStart);
     }
 }

@@ -10,6 +10,7 @@ import org.mapstruct.Mapping;
 public interface IReservationMapper {
     //@Mapping(source = "person.id", target = "personId")
     @Mapping(source = "room.id", target = "roomId")
+    @Mapping(source = "payed", target = "paymentStatus")
     ReservationDto toReservationDto (Reservation reservation);
     @Mapping(target = "person", ignore = true)
     @Mapping(target = "room", ignore = true)
@@ -17,10 +18,10 @@ public interface IReservationMapper {
     @Mapping(target = "person", ignore = true)
     @Mapping(target = "room", ignore = true)
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "payed", ignore = true)
+    @Mapping(target = "payed", constant = "UNPAID")
     @Mapping(target = "totalPrice", ignore = true)
     @Mapping(target = "checkIn", ignore = true)
-    @Mapping(target = "planedCheckOut", ignore = true)
+    @Mapping(target = "plannedCheckOut", ignore = true)
     @Mapping(target = "realCheckOut", ignore = true)
     Reservation toEntity(CreateReservationDto dto);
 }

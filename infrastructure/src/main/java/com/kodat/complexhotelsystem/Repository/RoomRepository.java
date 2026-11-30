@@ -22,6 +22,6 @@ public class RoomRepository implements IRoomRepository {
 
     @Override
     public List<Room> findRoomsByTypeAndCapacity(RoomType type, int capacity, RoomState state) {
-        return jpaRepository.findByTypeAndCapacityGreaterThanEqualAndState(type, capacity, state);
+        return jpaRepository.findByTypeAndCapacityGreaterThanEqualAndStateOrderByIdAsc(type, capacity, state);
     }
 }

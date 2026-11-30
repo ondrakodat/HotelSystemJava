@@ -63,8 +63,8 @@ public class ReservationService implements IReservationService {
                 if (reservationRepository
                         .checkIfThereIsNoTimeColidationWithReservation(
                                 r.getId(),
-                                plannedCheckIn,
-                                plannedCheckOut
+                                plannedCheckOut,
+                                plannedCheckIn
                         )) {
 
                     reservation.setTotalPrice(buildTotalPrice(reservation, r.getPrice()));
