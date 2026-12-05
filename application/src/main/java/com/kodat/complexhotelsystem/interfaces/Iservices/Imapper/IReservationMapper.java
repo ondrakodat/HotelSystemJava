@@ -14,6 +14,7 @@ public interface IReservationMapper {
             defaultExpression = "java(reservation.getRoom() == null ? null : reservation.getRoom().getType())")
     @Mapping(source = "payed", target = "paymentStatus")
     @Mapping(target = "cancellable", ignore = true)
+    @Mapping(target = "servicesAvailable", ignore = true)
     ReservationDto toReservationDto (Reservation reservation);
     @Mapping(target = "person", ignore = true)
     @Mapping(target = "room", ignore = true)

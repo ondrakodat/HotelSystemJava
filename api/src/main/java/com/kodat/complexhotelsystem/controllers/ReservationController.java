@@ -33,6 +33,11 @@ public class ReservationController {
         return ResponseEntity.ok(reservationService.cancelReservation(id, auth.getName()));
     }
 
+    @PutMapping("/{id}/meal-package")
+    public ResponseEntity<ReservationDto> addMealPackage(@PathVariable long id, Authentication auth) {
+        return ResponseEntity.ok(reservationService.addMealPackage(id, auth.getName()));
+    }
+
     @PutMapping("/create")
     public ResponseEntity<ReservationDto> createReservation(@Valid @RequestBody CreateReservationDto dto){
         return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.createOrEditReservation(dto));

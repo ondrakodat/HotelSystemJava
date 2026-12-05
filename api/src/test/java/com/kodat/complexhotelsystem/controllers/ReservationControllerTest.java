@@ -96,7 +96,7 @@ class ReservationControllerTest {
 
         mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(reservationRequest(arrival, "  " + note + "  ")))
+                        .content(reservationRequest(arrival, "  " + note + "  ", null)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.note").value(note));
         entityManager.flush();
@@ -115,7 +115,7 @@ class ReservationControllerTest {
 
         mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(reservationRequest(arrival, "a".repeat(Reservation.NOTE_MAX_LENGTH + 1))))
+                        .content(reservationRequest(arrival, "a".repeat(Reservation.NOTE_MAX_LENGTH + 1), null)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.note").value("Poznámka může mít nejvýše 500 znaků."));
     }
@@ -128,9 +128,45 @@ class ReservationControllerTest {
 
         mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(reservationRequest(arrival, null)))
+                        .content(reservationRequest(arrival, null, null)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.note").doesNotExist());
+    }
+
+    @Test
+    void guestCanChooseMealPackageDuringBooking() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        createRoom();
+        LocalDate arrival = LocalDate.now().plusDays(7);
+
+        mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationRequest(arrival, null, true)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mealPackage").value(true));
+    }
+
+    @Test
+    void guestCanAddMealPackageToOwnValidReservation() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        Reservation reservation = createReservation(guest, createRoom(), LocalDate.now().plusDays(7));
+
+        mockMvc.perform(get("/api/reservation/mine").with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].mealPackage").value(false))
+                .andExpect(jsonPath("$[0].servicesAvailable").value(true));
+
+        mockMvc.perform(put("/api/reservation/{id}/meal-package", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mealPackage").value(true))
+                .andExpect(jsonPath("$.totalPrice").value(2400.0));
+        entityManager.flush();
+        entityManager.clear();
+
+        mockMvc.perform(get("/api/reservation/mine").with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].mealPackage").value(true));
     }
 
     @Test
@@ -184,7 +220,7 @@ class ReservationControllerTest {
         return person;
     }
 
-    private String reservationRequest(LocalDate arrival, String note) {
+    private String reservationRequest(LocalDate arrival, String note, Boolean mealPackage) {
         var request = mapper.createObjectNode()
                 .put("roomType", RoomType.DOUBLE_BED.name())
                 .put("startOfReservation", arrival.toString())
@@ -193,6 +229,7 @@ class ReservationControllerTest {
                 .put("earlyCheckIn", false)
                 .put("lateCheckOut", false);
         if (note != null) request.put("note", note);
+        if (mealPackage != null) request.put("mealPackage", mealPackage);
         return request.toString();
     }
 

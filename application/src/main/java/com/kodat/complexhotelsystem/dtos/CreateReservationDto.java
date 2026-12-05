@@ -27,4 +27,5 @@ public class CreateReservationDto {
     private boolean lateCheckOut;
     @Size(max = Reservation.NOTE_MAX_LENGTH, message = "Poznámka může mít nejvýše {max} znaků.")
     private String note;
+    private Boolean mealPackage;
 }

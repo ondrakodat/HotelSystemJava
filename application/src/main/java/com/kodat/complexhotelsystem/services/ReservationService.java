@@ -9,6 +9,7 @@ import com.kodat.complexhotelsystem.events.ReservationCancelledEvent;
 import com.kodat.complexhotelsystem.events.ReservationCreatedEvent;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCancellation;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCreating;
+import com.kodat.complexhotelsystem.exceptions.reservation.InvalidStayServiceRequest;
 import com.kodat.complexhotelsystem.exceptions.reservation.ReservationNotFoundException;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IPersonRepository;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IReservationRepository;
@@ -54,8 +55,7 @@ public class ReservationService implements IReservationService {
     @Transactional
     @Override
     public ReservationDto cancelReservation(long id, String email) {
-        Reservation reservation = reservationRepository.findReservationForUpdate(id, email)
-                .orElseThrow(() -> new ReservationNotFoundException("Rezervace nebyla nalezena."));
+        Reservation reservation = findReservationForUpdate(id, email);
         LocalDateTime now = LocalDateTime.now(HOTEL_ZONE);
         if (reservation.getCancelledAt() != null) {
             return toReservationDto(reservation, now);
@@ -70,9 +70,31 @@ public class ReservationService implements IReservationService {
         return cancelled;
     }
 
+    @Transactional
+    @Override
+    public ReservationDto addMealPackage(long id, String email) {
+        Reservation reservation = findReservationForUpdate(id, email);
+        LocalDateTime now = LocalDateTime.now(HOTEL_ZONE);
+        if (!reservation.acceptsServiceBookings(now)) {
+            throw new InvalidStayServiceRequest("Stravovací balíček lze přidat k platnému pobytu.");
+        }
+
+        if (!Boolean.TRUE.equals(reservation.getMealPackage())) {
+            reservation.setMealPackage(true);
+            reservation = reservationRepository.createOrEditReservation(reservation);
+        }
+        return toReservationDto(reservation, now);
+    }
+
+    private Reservation findReservationForUpdate(long id, String email) {
+        return reservationRepository.findReservationForUpdate(id, email)
+                .orElseThrow(() -> new ReservationNotFoundException("Rezervace nebyla nalezena."));
+    }
+
     private ReservationDto toReservationDto(Reservation reservation, LocalDateTime now) {
         ReservationDto dto = mapper.toReservationDto(reservation);
         dto.setCancellable(reservation.canBeCancelled(now));
+        dto.setServicesAvailable(reservation.acceptsServiceBookings(now));
         return dto;
     }
 

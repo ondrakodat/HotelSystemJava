@@ -2,6 +2,7 @@ package com.kodat.complexhotelsystem.exception;
 
 import com.kodat.complexhotelsystem.exceptions.*;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCancellation;
+import com.kodat.complexhotelsystem.exceptions.reservation.InvalidStayServiceRequest;
 import com.kodat.complexhotelsystem.exceptions.reservation.ReservationNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -94,6 +95,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidReservationCancellation.class)
     public ResponseEntity<String> handleInvalidReservationCancellation(InvalidReservationCancellation e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidStayServiceRequest.class)
+    public ResponseEntity<String> handleInvalidStayServiceRequest(InvalidStayServiceRequest e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
     }
 

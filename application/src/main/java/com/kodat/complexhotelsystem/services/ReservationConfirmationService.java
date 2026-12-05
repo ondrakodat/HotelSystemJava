@@ -39,6 +39,7 @@ public class ReservationConfirmationService {
                     "checkIn", STAY_TIME.format(reservation.getCheckIn()),
                     "checkOut", STAY_TIME.format(reservation.getPlannedCheckOut()),
                     "members", reservation.getMembers(),
+                    "mealPackage", reservation.isMealPackage(),
                     "totalPrice", NumberFormat.getCurrencyInstance(CZECH).format(reservation.getTotalPrice())
             ));
 

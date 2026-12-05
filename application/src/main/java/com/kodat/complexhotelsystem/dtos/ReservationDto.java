@@ -38,5 +38,7 @@
         private boolean lateCheckOut;
         private RoomType roomType;
         private String note;
+        private boolean mealPackage;
+        private boolean servicesAvailable;
 
     }

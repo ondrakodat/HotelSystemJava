@@ -60,11 +60,17 @@ public class Reservation {
     @Column(length = NOTE_MAX_LENGTH)
     private String note;
 
+    private Boolean mealPackage;
+
     public void setNote(String note) {
         this.note = note == null || note.isBlank() ? null : note.strip();
     }
 
     public boolean canBeCancelled(LocalDateTime now) {
         return cancelledAt == null && realCheckOut == null && checkIn.isAfter(now);
+    }
+
+    public boolean acceptsServiceBookings(LocalDateTime now) {
+        return cancelledAt == null && realCheckOut == null && plannedCheckOut.isAfter(now);
     }
 }

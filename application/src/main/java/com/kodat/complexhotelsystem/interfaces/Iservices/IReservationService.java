@@ -9,5 +9,6 @@ public interface IReservationService {
     List<ReservationDto> findReservationsByPersonEmail(String email);
     ReservationDto createOrEditReservation(CreateReservationDto reservation);
     ReservationDto cancelReservation(long id, String email);
+    ReservationDto addMealPackage(long id, String email);
     void deleteReservation(long id);
 }
