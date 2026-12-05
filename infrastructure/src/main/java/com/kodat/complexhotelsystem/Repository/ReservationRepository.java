@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @RequiredArgsConstructor
 @Repository
@@ -19,6 +20,10 @@ public class ReservationRepository implements IReservationRepository {
         return jpaRepository.findByPerson_EmailOrderByStartOfReservationDescIdDesc(email);
     }
 
+    @Override
+    public Optional<Reservation> findReservationForUpdate(long id, String email) {
+        return jpaRepository.findOwnedReservationForUpdate(id, email);
+    }
 
     @Override
     public Reservation createOrEditReservation(Reservation reservation) {
@@ -31,6 +36,6 @@ public class ReservationRepository implements IReservationRepository {
     }
 
     public boolean checkIfThereIsNoTimeColidationWithReservation(Long roomId, LocalDateTime newEnd, LocalDateTime newStart){
-        return !jpaRepository.existsByRoom_IdAndCheckInBeforeAndPlannedCheckOutAfter(roomId, newEnd, newStart);
+        return !jpaRepository.existsByRoom_IdAndCancelledAtIsNullAndCheckInBeforeAndPlannedCheckOutAfter(roomId, newEnd, newStart);
     }
 }

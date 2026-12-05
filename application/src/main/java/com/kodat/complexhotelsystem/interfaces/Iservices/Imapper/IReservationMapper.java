@@ -13,9 +13,11 @@ public interface IReservationMapper {
     @Mapping(target = "roomType", source = "roomType",
             defaultExpression = "java(reservation.getRoom() == null ? null : reservation.getRoom().getType())")
     @Mapping(source = "payed", target = "paymentStatus")
+    @Mapping(target = "cancellable", ignore = true)
     ReservationDto toReservationDto (Reservation reservation);
     @Mapping(target = "person", ignore = true)
     @Mapping(target = "room", ignore = true)
+    @Mapping(target = "cancelledAt", ignore = true)
     Reservation toEntity(ReservationDto reservationDto);
     @Mapping(target = "person", ignore = true)
     @Mapping(target = "room", ignore = true)
@@ -25,5 +27,6 @@ public interface IReservationMapper {
     @Mapping(target = "checkIn", ignore = true)
     @Mapping(target = "plannedCheckOut", ignore = true)
     @Mapping(target = "realCheckOut", ignore = true)
+    @Mapping(target = "cancelledAt", ignore = true)
     Reservation toEntity(CreateReservationDto dto);
 }

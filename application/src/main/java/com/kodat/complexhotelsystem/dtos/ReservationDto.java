@@ -31,6 +31,8 @@
         private LocalDateTime checkIn;
         private LocalDateTime plannedCheckOut;
         private LocalDateTime realCheckOut;
+        private LocalDateTime cancelledAt;
+        private boolean cancellable;
 
         private boolean earlyCheckIn;
         private boolean lateCheckOut;

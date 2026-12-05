@@ -1,6 +1,8 @@
 package com.kodat.complexhotelsystem.exception;
 
 import com.kodat.complexhotelsystem.exceptions.*;
+import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCancellation;
+import com.kodat.complexhotelsystem.exceptions.reservation.ReservationNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -83,6 +85,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(PersonNotFoundException.class)
     public ResponseEntity<String> handlePersonNotFoundException(PersonNotFoundException e){
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+    }
+
+    @ExceptionHandler(ReservationNotFoundException.class)
+    public ResponseEntity<String> handleReservationNotFoundException(ReservationNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidReservationCancellation.class)
+    public ResponseEntity<String> handleInvalidReservationCancellation(InvalidReservationCancellation e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
     }
 
 

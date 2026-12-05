@@ -41,6 +41,7 @@ public class Reservation {
     @Column(nullable = false)
     private LocalDateTime plannedCheckOut;
     private LocalDateTime realCheckOut;
+    private LocalDateTime cancelledAt;
 
     private boolean earlyCheckIn;
     private float earlyCheckInPrice;
@@ -53,4 +54,8 @@ public class Reservation {
     private Room room;
 
     private RoomType roomType;
+
+    public boolean canBeCancelled(LocalDateTime now) {
+        return cancelledAt == null && realCheckOut == null && checkIn.isAfter(now);
+    }
 }

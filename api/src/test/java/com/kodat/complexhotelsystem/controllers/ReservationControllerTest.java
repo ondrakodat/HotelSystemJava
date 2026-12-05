@@ -21,8 +21,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,6 +81,47 @@ class ReservationControllerTest {
     void anonymousCallerCannotReadReservations() throws Exception {
         mockMvc.perform(get("/api/reservation/mine"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void guestCanCancelOwnReservationBeforeCheckIn() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        LocalDate arrival = LocalDate.now().plusDays(7);
+        Reservation reservation = createReservation(guest, createRoom(), arrival);
+        entityManager.flush();
+        entityManager.clear();
+
+        mockMvc.perform(get("/api/reservation/mine").with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].cancellable").value(true))
+                .andExpect(jsonPath("$[0].checkIn").value(startsWith(arrival + "T14:00")));
+
+        mockMvc.perform(put("/api/reservation/{id}/cancel", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledAt").isString())
+                .andExpect(jsonPath("$.cancellable").value(false));
+    }
+
+    @Test
+    void guestCannotCancelAnotherGuestsReservation() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        Person otherGuest = createGuest("other@example.test");
+        Reservation reservation = createReservation(otherGuest, createRoom(), LocalDate.now().plusDays(7));
+
+        mockMvc.perform(put("/api/reservation/{id}/cancel", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void guestCannotCancelWhenTheStayHasStarted() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        Reservation reservation = createReservation(guest, createRoom(), LocalDate.now().minusDays(1));
+
+        mockMvc.perform(put("/api/reservation/{id}/cancel", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()))
+                .andExpect(status().isConflict());
     }
 
     private Person createGuest(String email) {

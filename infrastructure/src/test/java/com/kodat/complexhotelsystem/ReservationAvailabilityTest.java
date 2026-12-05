@@ -138,6 +138,27 @@ class ReservationAvailabilityTest {
         verifyNoInteractions(emailSender);
     }
 
+    @Test
+    void cancellationFreesTheRoomAndKeepsTheOriginalReservationInHistory() {
+        String email = createGuestAndRoom(105, RoomType.APARTMA);
+        LocalDate arrival = LocalDate.now().plusDays(90);
+        LocalDate departure = arrival.plusDays(2);
+        ReservationDto created = book(email, RoomType.APARTMA, arrival, departure, false);
+
+        ReservationDto cancelled = reservationService.cancelReservation(created.getId(), email);
+        ReservationDto repeated = reservationService.cancelReservation(created.getId(), email);
+        ReservationDto rebooked = book(email, RoomType.APARTMA, arrival, departure, false);
+
+        assertNotNull(cancelled.getCancelledAt());
+        assertFalse(cancelled.isCancellable());
+        assertEquals(cancelled.getCancelledAt(), repeated.getCancelledAt());
+        assertEquals(created.getRoomId(), rebooked.getRoomId());
+        assertNotEquals(created.getId(), rebooked.getId());
+        assertTrue(reservationService.findReservationsByPersonEmail(email).stream()
+                .anyMatch(reservation -> created.getId().equals(reservation.getId())
+                        && cancelled.getCancelledAt().equals(reservation.getCancelledAt())));
+    }
+
     private String createGuestAndRoom(int roomNumber, RoomType roomType) {
         String email = "guest-" + roomNumber + "@example.test";
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {

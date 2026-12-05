@@ -6,7 +6,9 @@ import com.kodat.complexhotelsystem.entities.Reservation;
 import com.kodat.complexhotelsystem.entities.Room;
 import com.kodat.complexhotelsystem.enums.RoomState;
 import com.kodat.complexhotelsystem.events.ReservationCreatedEvent;
+import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCancellation;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCreating;
+import com.kodat.complexhotelsystem.exceptions.reservation.ReservationNotFoundException;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IPersonRepository;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IReservationRepository;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IRoomRepository;
@@ -23,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
@@ -30,6 +33,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ReservationService implements IReservationService {
+    private static final ZoneId HOTEL_ZONE = ZoneId.of("Europe/Prague");
 
     private final IReservationRepository reservationRepository;
     private final IRoomRepository roomRepository;
@@ -40,9 +44,33 @@ public class ReservationService implements IReservationService {
     @Transactional(readOnly = true)
     @Override
     public List<ReservationDto> findReservationsByPersonEmail(String email) {
+        LocalDateTime now = LocalDateTime.now(HOTEL_ZONE);
         return reservationRepository.findReservationsByPersonEmail(email).stream()
-                .map(mapper::toReservationDto)
+                .map(reservation -> toReservationDto(reservation, now))
                 .toList();
+    }
+
+    @Transactional
+    @Override
+    public ReservationDto cancelReservation(long id, String email) {
+        Reservation reservation = reservationRepository.findReservationForUpdate(id, email)
+                .orElseThrow(() -> new ReservationNotFoundException("Rezervace nebyla nalezena."));
+        LocalDateTime now = LocalDateTime.now(HOTEL_ZONE);
+        if (reservation.getCancelledAt() != null) {
+            return toReservationDto(reservation, now);
+        }
+        if (!reservation.canBeCancelled(now)) {
+            throw new InvalidReservationCancellation("Rezervaci lze stornovat před plánovaným příjezdem.");
+        }
+
+        reservation.setCancelledAt(now.truncatedTo(ChronoUnit.SECONDS));
+        return toReservationDto(reservationRepository.createOrEditReservation(reservation), now);
+    }
+
+    private ReservationDto toReservationDto(Reservation reservation, LocalDateTime now) {
+        ReservationDto dto = mapper.toReservationDto(reservation);
+        dto.setCancellable(reservation.canBeCancelled(now));
+        return dto;
     }
 
     @Transactional
@@ -84,7 +112,8 @@ public class ReservationService implements IReservationService {
 
                     reservation.setRoom(r);
 
-                    ReservationDto created = mapper.toReservationDto(reservationRepository.createOrEditReservation(reservation));
+                    ReservationDto created = toReservationDto(
+                            reservationRepository.createOrEditReservation(reservation), LocalDateTime.now(HOTEL_ZONE));
                     eventPublisher.publishEvent(new ReservationCreatedEvent(reservation.getPerson().getEmail(), created));
                     return created;
                 }

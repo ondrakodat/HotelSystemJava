@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,6 +25,11 @@ public class ReservationController {
     @GetMapping("/mine")
     public ResponseEntity<List<ReservationDto>> getMyReservations(Authentication auth) {
         return ResponseEntity.ok(reservationService.findReservationsByPersonEmail(auth.getName()));
+    }
+
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<ReservationDto> cancelReservation(@PathVariable long id, Authentication auth) {
+        return ResponseEntity.ok(reservationService.cancelReservation(id, auth.getName()));
     }
 
     @PutMapping("/create")
