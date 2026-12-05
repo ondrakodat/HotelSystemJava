@@ -1,6 +1,8 @@
 package com.kodat.complexhotelsystem.dtos;
 
+import com.kodat.complexhotelsystem.entities.Reservation;
 import com.kodat.complexhotelsystem.enums.RoomType;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -23,4 +25,6 @@ public class CreateReservationDto {
 
     private boolean earlyCheckIn;
     private boolean lateCheckOut;
+    @Size(max = Reservation.NOTE_MAX_LENGTH, message = "Poznámka může mít nejvýše {max} znaků.")
+    private String note;
 }

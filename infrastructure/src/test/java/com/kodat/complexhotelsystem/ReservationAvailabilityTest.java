@@ -219,7 +219,7 @@ class ReservationAvailabilityTest {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
         try {
-            return reservationService.createOrEditReservation(new CreateReservationDto(roomType, start, end, 1, earlyCheckIn, false));
+            return reservationService.createOrEditReservation(new CreateReservationDto(roomType, start, end, 1, earlyCheckIn, false, null));
         } finally {
             SecurityContextHolder.clearContext();
         }

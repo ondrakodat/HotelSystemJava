@@ -19,6 +19,8 @@ import java.util.Date;
 @Getter
 @Setter
 public class Reservation {
+    public static final int NOTE_MAX_LENGTH = 500;
+
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
@@ -54,6 +56,13 @@ public class Reservation {
     private Room room;
 
     private RoomType roomType;
+
+    @Column(length = NOTE_MAX_LENGTH)
+    private String note;
+
+    public void setNote(String note) {
+        this.note = note == null || note.isBlank() ? null : note.strip();
+    }
 
     public boolean canBeCancelled(LocalDateTime now) {
         return cancelledAt == null && realCheckOut == null && checkIn.isAfter(now);

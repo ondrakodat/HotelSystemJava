@@ -1,5 +1,6 @@
 package com.kodat.complexhotelsystem.controllers;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kodat.complexhotelsystem.entities.Person;
 import com.kodat.complexhotelsystem.entities.Reservation;
 import com.kodat.complexhotelsystem.entities.Room;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
@@ -49,6 +51,8 @@ class ReservationControllerTest {
     @MockitoBean OAuth2AuthorizedClientManager authorizedClientManager;
     @MockitoBean OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient;
 
+    private final ObjectMapper mapper = new ObjectMapper();
+
     @Test
     void guestCanReadOnlyOwnReservationsInDescendingOrderOfArrival() throws Exception {
         Person guest = createGuest("guest@example.test");
@@ -81,6 +85,52 @@ class ReservationControllerTest {
     void anonymousCallerCannotReadReservations() throws Exception {
         mockMvc.perform(get("/api/reservation/mine"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void guestCanSaveAndReadAMultilineReservationNote() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        createRoom();
+        LocalDate arrival = LocalDate.now().plusDays(7);
+        String note = "Prosíme o dětskou postýlku.\nPřijedeme kolem 18 hodin.";
+
+        mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationRequest(arrival, "  " + note + "  ")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.note").value(note));
+        entityManager.flush();
+        entityManager.clear();
+
+        mockMvc.perform(get("/api/reservation/mine").with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].note").value(note));
+    }
+
+    @Test
+    void rejectsNotesLongerThanTheReservationNoteLimit() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        createRoom();
+        LocalDate arrival = LocalDate.now().plusDays(7);
+
+        mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationRequest(arrival, "a".repeat(Reservation.NOTE_MAX_LENGTH + 1))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.note").value("Poznámka může mít nejvýše 500 znaků."));
+    }
+
+    @Test
+    void guestCanCreateReservationWithoutANote() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        createRoom();
+        LocalDate arrival = LocalDate.now().plusDays(7);
+
+        mockMvc.perform(put("/api/reservation/create").with(user(guest.getEmail())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationRequest(arrival, null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.note").doesNotExist());
     }
 
     @Test
@@ -132,6 +182,18 @@ class ReservationControllerTest {
         person.setSecret("test-password");
         entityManager.persist(person);
         return person;
+    }
+
+    private String reservationRequest(LocalDate arrival, String note) {
+        var request = mapper.createObjectNode()
+                .put("roomType", RoomType.DOUBLE_BED.name())
+                .put("startOfReservation", arrival.toString())
+                .put("endOfReservation", arrival.plusDays(2).toString())
+                .put("members", 2)
+                .put("earlyCheckIn", false)
+                .put("lateCheckOut", false);
+        if (note != null) request.put("note", note);
+        return request.toString();
     }
 
     private Room createRoom() {

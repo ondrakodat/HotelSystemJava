@@ -37,5 +37,6 @@
         private boolean earlyCheckIn;
         private boolean lateCheckOut;
         private RoomType roomType;
+        private String note;
 
     }

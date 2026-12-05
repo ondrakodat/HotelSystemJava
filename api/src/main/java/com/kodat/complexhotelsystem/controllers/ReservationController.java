@@ -3,6 +3,7 @@ package com.kodat.complexhotelsystem.controllers;
 import com.kodat.complexhotelsystem.dtos.CreateReservationDto;
 import com.kodat.complexhotelsystem.dtos.ReservationDto;
 import com.kodat.complexhotelsystem.interfaces.Iservices.IReservationService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +34,7 @@ public class ReservationController {
     }
 
     @PutMapping("/create")
-    public ResponseEntity<ReservationDto> createReservation(@RequestBody CreateReservationDto dto){
+    public ResponseEntity<ReservationDto> createReservation(@Valid @RequestBody CreateReservationDto dto){
         return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.createOrEditReservation(dto));
     }
 }
