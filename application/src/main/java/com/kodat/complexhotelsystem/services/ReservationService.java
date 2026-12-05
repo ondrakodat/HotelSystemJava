@@ -5,6 +5,7 @@ import com.kodat.complexhotelsystem.dtos.ReservationDto;
 import com.kodat.complexhotelsystem.entities.Reservation;
 import com.kodat.complexhotelsystem.entities.Room;
 import com.kodat.complexhotelsystem.enums.RoomState;
+import com.kodat.complexhotelsystem.events.ReservationCancelledEvent;
 import com.kodat.complexhotelsystem.events.ReservationCreatedEvent;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCancellation;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCreating;
@@ -64,7 +65,9 @@ public class ReservationService implements IReservationService {
         }
 
         reservation.setCancelledAt(now.truncatedTo(ChronoUnit.SECONDS));
-        return toReservationDto(reservationRepository.createOrEditReservation(reservation), now);
+        ReservationDto cancelled = toReservationDto(reservationRepository.createOrEditReservation(reservation), now);
+        eventPublisher.publishEvent(new ReservationCancelledEvent(reservation.getPerson().getEmail(), cancelled));
+        return cancelled;
     }
 
     private ReservationDto toReservationDto(Reservation reservation, LocalDateTime now) {

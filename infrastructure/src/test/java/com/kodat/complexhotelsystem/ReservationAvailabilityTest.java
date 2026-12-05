@@ -38,6 +38,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -101,16 +102,7 @@ class ReservationAvailabilityTest {
     void sendsConfirmationToTheGuestAfterTheReservationCommits() {
         String email = createGuestAndRoom(103, RoomType.FAMILY);
         LocalDate start = LocalDate.now().plusDays(7);
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
-        when(emailSender.renderEmail(eq("emails/reservation_confirmation"), anyMap())).thenAnswer(invocation -> {
-            Context context = new Context();
-            context.setVariables(invocation.getArgument(1));
-            return templateEngine.process(invocation.getArgument(0, String.class), context);
-        });
+        renderEmailTemplate("emails/reservation_confirmation");
 
         ReservationDto reservation = new TransactionTemplate(transactionManager).execute(status -> {
             ReservationDto created = book(email, RoomType.FAMILY, start, start.plusDays(2), true);
@@ -157,6 +149,49 @@ class ReservationAvailabilityTest {
         assertTrue(reservationService.findReservationsByPersonEmail(email).stream()
                 .anyMatch(reservation -> created.getId().equals(reservation.getId())
                         && cancelled.getCancelledAt().equals(reservation.getCancelledAt())));
+    }
+
+    @Test
+    void sendsCancellationConfirmationOnlyOnceAndOnlyAfterCommit() {
+        String email = createGuestAndRoom(106, RoomType.APARTMA);
+        LocalDate arrival = LocalDate.now().plusDays(120);
+        LocalDate departure = arrival.plusDays(2);
+        ReservationDto reservation = book(email, RoomType.APARTMA, arrival, departure, true);
+        clearInvocations(emailSender);
+        renderEmailTemplate("emails/reservation_cancellation");
+
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        transactions.executeWithoutResult(status -> {
+            reservationService.cancelReservation(reservation.getId(), email);
+            status.setRollbackOnly();
+        });
+        verifyNoInteractions(emailSender);
+
+        transactions.executeWithoutResult(status -> {
+            reservationService.cancelReservation(reservation.getId(), email);
+            verifyNoInteractions(emailSender);
+        });
+        reservationService.cancelReservation(reservation.getId(), email);
+
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(emailSender).sendHtmlEmail(eq("Potvrzení storna rezervace č. " + reservation.getId()), eq(email), html.capture());
+        DateTimeFormatter stayDate = DateTimeFormatter.ofPattern("d. M. uuuu");
+        assertTrue(html.getValue().contains("<td>" + reservation.getId() + "</td>"));
+        assertTrue(html.getValue().contains(stayDate.format(arrival) + " v 10:00"));
+        assertTrue(html.getValue().contains(stayDate.format(departure) + " v 11:00"));
+    }
+
+    private void renderEmailTemplate(String template) {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(resolver);
+        when(emailSender.renderEmail(eq(template), anyMap())).thenAnswer(invocation -> {
+            Context context = new Context();
+            context.setVariables(invocation.getArgument(1));
+            return templateEngine.process(invocation.getArgument(0, String.class), context);
+        });
     }
 
     private String createGuestAndRoom(int roomNumber, RoomType roomType) {

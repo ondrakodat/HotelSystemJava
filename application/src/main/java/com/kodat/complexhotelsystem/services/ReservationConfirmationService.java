@@ -1,6 +1,7 @@
 package com.kodat.complexhotelsystem.services;
 
 import com.kodat.complexhotelsystem.dtos.ReservationDto;
+import com.kodat.complexhotelsystem.events.ReservationCancelledEvent;
 import com.kodat.complexhotelsystem.events.ReservationCreatedEvent;
 import com.kodat.complexhotelsystem.interfaces.IEmail.IEmailSender;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,22 @@ public class ReservationConfirmationService {
             emailSender.sendHtmlEmail("Potvrzení rezervace č. " + reservation.getId(), event.email(), html);
         } catch (RuntimeException exception) {
             log.error("Could not send confirmation for reservation {}", reservation.getId(), exception);
+        }
+    }
+
+    @TransactionalEventListener
+    public void sendCancellationConfirmation(ReservationCancelledEvent event) {
+        ReservationDto reservation = event.reservation();
+        try {
+            String html = emailSender.renderEmail("emails/reservation_cancellation", Map.of(
+                    "reservationId", reservation.getId(),
+                    "checkIn", STAY_TIME.format(reservation.getCheckIn()),
+                    "checkOut", STAY_TIME.format(reservation.getPlannedCheckOut())
+            ));
+
+            emailSender.sendHtmlEmail("Potvrzení storna rezervace č. " + reservation.getId(), event.email(), html);
+        } catch (RuntimeException exception) {
+            log.error("Could not send cancellation confirmation for reservation {}", reservation.getId(), exception);
         }
     }
 }
