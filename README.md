@@ -127,6 +127,23 @@ The frontend development server is available at:
 http://localhost:5173
 ```
 
+## Restaurant and wellness bookings
+
+Guests can reserve restaurant tables and individual wellness services from an active or upcoming stay in their profile. The start and end of an activity must fit within the booked stay. Cancelling the stay releases its table and wellness bookings. The All Inclusive meal package adds breakfast and dinner to the stay at the existing reservation price.
+
+The built-in schedules and capacities are example values. Set the actual hours and capacity before offering bookings to guests. Each service takes a Spring configuration entry under `hotel.stay-services.schedules`.
+
+```properties
+hotel.stay-services.schedules.horizont.name=Restaurace Horizont
+hotel.stay-services.schedules.horizont.opens=17:00
+hotel.stay-services.schedules.horizont.closes=22:00
+hotel.stay-services.schedules.horizont.slot-minutes=90
+hotel.stay-services.schedules.horizont.capacity=8
+hotel.stay-services.schedules.horizont.max-guests=6
+```
+
+Service keys are `horizont`, `panorama`, `pool`, `sauna`, `massage` and `fitness`. Capacity means tables for restaurants and participants for wellness. Set capacity to `0` to disable new bookings for a service. Times are local to the hotel (`Europe/Prague`).
+
 ## Project Status
 
 The project is currently under active development.

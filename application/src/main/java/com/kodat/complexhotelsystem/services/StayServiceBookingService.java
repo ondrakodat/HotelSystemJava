@@ -84,6 +84,9 @@ public class StayServiceBookingService implements IStayServiceBookingService {
         StayServiceType type = request.type();
         Schedule schedule = findSchedule(type);
         LocalDateTime start = request.startsAt();
+        if (start.isBefore(reservation.getCheckIn()) || !start.isBefore(reservation.getPlannedCheckOut())) {
+            throw new InvalidStayServiceRequest("Vyberte volný termín v průběhu pobytu.");
+        }
         LocalDateTime end = start.plusMinutes(schedule.slotMinutes());
         bookings.lockService(type);
 

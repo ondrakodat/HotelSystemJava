@@ -46,7 +46,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "hotel.stay-services.schedules.horizont.closes=22:00",
         "hotel.stay-services.schedules.horizont.slot-minutes=90",
         "hotel.stay-services.schedules.horizont.capacity=1",
-        "hotel.stay-services.schedules.horizont.max-guests=6"
+        "hotel.stay-services.schedules.horizont.max-guests=6",
+        "hotel.stay-services.schedules.pool.name=Bazény",
+        "hotel.stay-services.schedules.pool.opens=08:00",
+        "hotel.stay-services.schedules.pool.closes=20:00",
+        "hotel.stay-services.schedules.pool.slot-minutes=60",
+        "hotel.stay-services.schedules.pool.capacity=2",
+        "hotel.stay-services.schedules.pool.max-guests=6"
 })
 @AutoConfigureMockMvc
 @Transactional
@@ -283,6 +289,50 @@ class ReservationControllerTest {
                 .andExpect(status().isConflict());
         mockMvc.perform(get("/api/reservation/{id}/services", reservation.getId()).with(user("other@example.test")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void guestCanBookIndividualWellnessServicesWithinTheStay() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        Person otherGuest = createGuest("other@example.test");
+        LocalDate arrival = LocalDate.now().plusDays(7);
+        LocalDate departure = arrival.plusDays(2);
+        Room room = createRoom();
+        Reservation reservation = createReservation(guest, room, arrival);
+        Reservation otherReservation = createReservation(otherGuest, room, arrival);
+
+        mockMvc.perform(get("/api/reservation/{id}/services", reservation.getId()).with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.options.length()").value(6));
+        mockMvc.perform(get("/api/reservation/{id}/services/slots", reservation.getId())
+                        .param("type", "POOL").param("date", departure.toString()).with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[2].endsAt").value(startsWith(departure + "T11:00")));
+
+        mockMvc.perform(put("/api/reservation/{id}/services", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(stayServiceRequest("POOL", departure + "T08:00", 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("POOL"));
+        mockMvc.perform(get("/api/reservation/{id}/services/slots", otherReservation.getId())
+                        .param("type", "POOL").param("date", departure.toString()).with(user(otherGuest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].availableGuests").value(1));
+
+        mockMvc.perform(put("/api/reservation/{id}/services", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(stayServiceRequest("MASSAGE", arrival + "T16:00", 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("MASSAGE"));
+        mockMvc.perform(get("/api/reservation/{id}/services", reservation.getId()).with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings.length()").value(2));
+
+        mockMvc.perform(put("/api/reservation/{id}/services", otherReservation.getId())
+                        .with(user(otherGuest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(stayServiceRequest("POOL", departure + "T08:00", 2)))
+                .andExpect(status().isConflict());
     }
 
     private String stayServiceRequest(String type, String startsAt, int guests) {
