@@ -6,13 +6,19 @@ import com.kodat.complexhotelsystem.jpaIRepository.IReservationJpa;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @RequiredArgsConstructor
 @Repository
 public class ReservationRepository implements IReservationRepository {
     private final IReservationJpa jpaRepository;
+
+    @Override
+    public List<Reservation> findReservationsByPersonEmail(String email) {
+        return jpaRepository.findByPerson_EmailOrderByStartOfReservationDescIdDesc(email);
+    }
+
 
     @Override
     public Reservation createOrEditReservation(Reservation reservation) {

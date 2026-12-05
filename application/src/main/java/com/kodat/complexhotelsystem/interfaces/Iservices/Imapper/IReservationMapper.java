@@ -10,6 +10,8 @@ import org.mapstruct.Mapping;
 public interface IReservationMapper {
     //@Mapping(source = "person.id", target = "personId")
     @Mapping(source = "room.id", target = "roomId")
+    @Mapping(target = "roomType", source = "roomType",
+            defaultExpression = "java(reservation.getRoom() == null ? null : reservation.getRoom().getType())")
     @Mapping(source = "payed", target = "paymentStatus")
     ReservationDto toReservationDto (Reservation reservation);
     @Mapping(target = "person", ignore = true)

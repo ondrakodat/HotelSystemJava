@@ -1,0 +1,117 @@
+package com.kodat.complexhotelsystem.controllers;
+
+import com.kodat.complexhotelsystem.entities.Person;
+import com.kodat.complexhotelsystem.entities.Reservation;
+import com.kodat.complexhotelsystem.entities.Room;
+import com.kodat.complexhotelsystem.enums.ReservationPayStatus;
+import com.kodat.complexhotelsystem.enums.RoomState;
+import com.kodat.complexhotelsystem.enums.RoomType;
+import com.kodat.complexhotelsystem.services.jwt.RsaKeysGeneration;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalDate;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:reservation-controller-tests",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.mail.username=test",
+        "spring.mail.password=test",
+        "google.oauth2.client-id=test-google-client-id",
+        "google.oauth2.client-secret=test-google-client-secret"
+})
+@AutoConfigureMockMvc
+@Transactional
+class ReservationControllerTest {
+    @Autowired MockMvc mockMvc;
+    @Autowired EntityManager entityManager;
+    @MockitoBean RsaKeysGeneration rsaKeysGeneration;
+    @MockitoBean OAuth2AuthorizedClientManager authorizedClientManager;
+    @MockitoBean OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient;
+
+    @Test
+    void guestCanReadOnlyOwnReservationsInDescendingOrderOfArrival() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        Person otherGuest = createGuest("other@example.test");
+        Person guestWithoutReservations = createGuest("new@example.test");
+        Room room = createRoom();
+        Reservation later = createReservation(guest, room, LocalDate.of(2027, 1, 10));
+        later.setRoomType(RoomType.SINGLE_BED);
+        Reservation earlier = createReservation(guest, room, LocalDate.of(2025, 1, 10));
+        createReservation(otherGuest, room, LocalDate.of(2027, 2, 1));
+        entityManager.flush();
+        entityManager.clear();
+
+        mockMvc.perform(get("/api/reservation/mine").with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(later.getId().intValue()))
+                .andExpect(jsonPath("$[0].roomType").value("SINGLE_BED"))
+                .andExpect(jsonPath("$[0].startOfReservation").value("2027-01-10"))
+                .andExpect(jsonPath("$[0].paymentStatus").value("UNPAID"))
+                .andExpect(jsonPath("$[1].id").value(earlier.getId().intValue()))
+                .andExpect(jsonPath("$[1].roomType").value("DOUBLE_BED"));
+
+        mockMvc.perform(get("/api/reservation/mine").with(user(guestWithoutReservations.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    void anonymousCallerCannotReadReservations() throws Exception {
+        mockMvc.perform(get("/api/reservation/mine"))
+                .andExpect(status().isForbidden());
+    }
+
+    private Person createGuest(String email) {
+        Person person = new Person();
+        person.setFirstname("Test");
+        person.setLastname("Guest");
+        person.setEmail(email);
+        person.setSecret("test-password");
+        entityManager.persist(person);
+        return person;
+    }
+
+    private Room createRoom() {
+        Room room = new Room();
+        room.setRoomNumber(101);
+        room.setType(RoomType.DOUBLE_BED);
+        room.setState(RoomState.AVAILABLE);
+        room.setCapacity(2);
+        entityManager.persist(room);
+        return room;
+    }
+
+    private Reservation createReservation(Person guest, Room room, LocalDate arrival) {
+        Reservation reservation = new Reservation();
+        reservation.setPerson(guest);
+        reservation.setRoom(room);
+        reservation.setStartOfReservation(arrival);
+        reservation.setEndOfReservation(arrival.plusDays(2));
+        reservation.setCheckIn(arrival.atTime(14, 0));
+        reservation.setPlannedCheckOut(reservation.getEndOfReservation().atTime(11, 0));
+        reservation.setMembers(2);
+        reservation.setPayed(ReservationPayStatus.UNPAID);
+        reservation.setTotalPrice(2400);
+        entityManager.persist(reservation);
+        return reservation;
+    }
+}

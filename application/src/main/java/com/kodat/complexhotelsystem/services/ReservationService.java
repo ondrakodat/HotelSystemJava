@@ -11,11 +11,11 @@ import com.kodat.complexhotelsystem.interfaces.Irepository.IReservationRepositor
 import com.kodat.complexhotelsystem.interfaces.Irepository.IRoomRepository;
 import com.kodat.complexhotelsystem.interfaces.Iservices.IReservationService;
 import com.kodat.complexhotelsystem.interfaces.Iservices.Imapper.IReservationMapper;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,14 @@ public class ReservationService implements IReservationService {
     private final IRoomRepository roomRepository;
     private final IReservationMapper mapper;
     private final IPersonRepository personRepository;
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<ReservationDto> findReservationsByPersonEmail(String email) {
+        return reservationRepository.findReservationsByPersonEmail(email).stream()
+                .map(mapper::toReservationDto)
+                .toList();
+    }
 
     @Transactional
     @Override

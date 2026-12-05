@@ -1,6 +1,7 @@
     package com.kodat.complexhotelsystem.dtos;
 
     import com.kodat.complexhotelsystem.enums.ReservationPayStatus;
+    import com.kodat.complexhotelsystem.enums.RoomType;
     import lombok.AllArgsConstructor;
     import lombok.Getter;
     import lombok.NoArgsConstructor;
@@ -33,5 +34,6 @@
 
         private boolean earlyCheckIn;
         private boolean lateCheckOut;
+        private RoomType roomType;
 
     }
