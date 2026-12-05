@@ -3,6 +3,7 @@ package com.kodat.complexhotelsystem.services;
 import com.kodat.complexhotelsystem.dtos.GoogleUserDto;
 import com.kodat.complexhotelsystem.entities.Person;
 import com.kodat.complexhotelsystem.exceptions.GoogleEmailIsNotVerified;
+import com.kodat.complexhotelsystem.interfaces.IEmail.IEmailSender;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IPersonRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,12 +30,13 @@ class GoogleOAuth2ServiceTest {
 
     @Mock IPersonRepository repository;
     @Mock PasswordEncoder encoder;
+    @Mock IEmailSender emailSender;
 
     private GoogleOAuth2Service service;
 
     @BeforeEach
     void setUp() {
-        service = new GoogleOAuth2Service(repository, encoder);
+        service = new GoogleOAuth2Service(repository, encoder, emailSender);
     }
 
     @Test
