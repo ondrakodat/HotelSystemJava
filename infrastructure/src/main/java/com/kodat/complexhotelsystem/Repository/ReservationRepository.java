@@ -21,6 +21,11 @@ public class ReservationRepository implements IReservationRepository {
     }
 
     @Override
+    public Optional<Reservation> findReservation(long id, String email) {
+        return jpaRepository.findByIdAndPerson_Email(id, email);
+    }
+
+    @Override
     public Optional<Reservation> findReservationForUpdate(long id, String email) {
         return jpaRepository.findOwnedReservationForUpdate(id, email);
     }

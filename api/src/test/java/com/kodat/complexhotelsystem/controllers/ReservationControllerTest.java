@@ -40,7 +40,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.mail.username=test",
         "spring.mail.password=test",
         "google.oauth2.client-id=test-google-client-id",
-        "google.oauth2.client-secret=test-google-client-secret"
+        "google.oauth2.client-secret=test-google-client-secret",
+        "hotel.stay-services.schedules.horizont.name=Restaurace Horizont",
+        "hotel.stay-services.schedules.horizont.opens=17:00",
+        "hotel.stay-services.schedules.horizont.closes=22:00",
+        "hotel.stay-services.schedules.horizont.slot-minutes=90",
+        "hotel.stay-services.schedules.horizont.capacity=1",
+        "hotel.stay-services.schedules.horizont.max-guests=6"
 })
 @AutoConfigureMockMvc
 @Transactional
@@ -208,6 +214,79 @@ class ReservationControllerTest {
         mockMvc.perform(put("/api/reservation/{id}/cancel", reservation.getId())
                         .with(user(guest.getEmail())).with(csrf()))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void guestCanBookOneTableAndRetryWithoutCreatingADuplicate() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        LocalDate arrival = LocalDate.now().plusDays(7);
+        Reservation reservation = createReservation(guest, createRoom(), arrival);
+        String request = stayServiceRequest("HORIZONT", arrival + "T17:00", 2);
+
+        mockMvc.perform(get("/api/reservation/{id}/services/slots", reservation.getId())
+                        .param("type", "HORIZONT").param("date", arrival.toString()).with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].startsAt").value(startsWith(arrival + "T17:00")))
+                .andExpect(jsonPath("$[0].availableGuests").value(2));
+
+        String booking = mockMvc.perform(put("/api/reservation/{id}/services", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("HORIZONT"))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(put("/api/reservation/{id}/services", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isOk())
+                .andExpect(content().json(booking));
+
+        mockMvc.perform(get("/api/reservation/{id}/services", reservation.getId()).with(user(guest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings.length()").value(1));
+    }
+
+    @Test
+    void cancellationOfAStayReleasesItsTable() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        Person otherGuest = createGuest("other@example.test");
+        LocalDate arrival = LocalDate.now().plusDays(7);
+        Room room = createRoom();
+        Reservation reservation = createReservation(guest, room, arrival);
+        Reservation otherReservation = createReservation(otherGuest, room, arrival);
+
+        mockMvc.perform(put("/api/reservation/{id}/services", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(stayServiceRequest("HORIZONT", arrival + "T17:00", 2)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/reservation/{id}/services/slots", otherReservation.getId())
+                        .param("type", "HORIZONT").param("date", arrival.toString()).with(user(otherGuest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].startsAt").value(startsWith(arrival + "T18:30")));
+
+        mockMvc.perform(put("/api/reservation/{id}/cancel", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/reservation/{id}/services/slots", otherReservation.getId())
+                        .param("type", "HORIZONT").param("date", arrival.toString()).with(user(otherGuest.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].startsAt").value(startsWith(arrival + "T17:00")));
+    }
+
+    @Test
+    void guestCannotBookServicesOutsideTheirStay() throws Exception {
+        Person guest = createGuest("guest@example.test");
+        LocalDate arrival = LocalDate.now().plusDays(7);
+        Reservation reservation = createReservation(guest, createRoom(), arrival);
+
+        mockMvc.perform(put("/api/reservation/{id}/services", reservation.getId())
+                        .with(user(guest.getEmail())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(stayServiceRequest("PANORAMA", arrival.minusDays(1) + "T18:00", 1)))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/reservation/{id}/services", reservation.getId()).with(user("other@example.test")))
+                .andExpect(status().isNotFound());
+    }
+
+    private String stayServiceRequest(String type, String startsAt, int guests) {
+        return mapper.createObjectNode().put("type", type).put("startsAt", startsAt).put("guests", guests).toString();
     }
 
     private Person createGuest(String email) {

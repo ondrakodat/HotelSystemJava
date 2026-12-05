@@ -17,6 +17,8 @@ public interface IReservationJpa extends JpaRepository<Reservation, Long> {
     @EntityGraph(attributePaths = "room")
     List<Reservation> findByPerson_EmailOrderByStartOfReservationDescIdDesc(String email);
 
+    Optional<Reservation> findByIdAndPerson_Email(long id, String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select reservation from Reservation reservation
