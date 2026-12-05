@@ -5,6 +5,7 @@ import com.kodat.complexhotelsystem.dtos.ReservationDto;
 import com.kodat.complexhotelsystem.entities.Reservation;
 import com.kodat.complexhotelsystem.entities.Room;
 import com.kodat.complexhotelsystem.enums.RoomState;
+import com.kodat.complexhotelsystem.events.ReservationCreatedEvent;
 import com.kodat.complexhotelsystem.exceptions.reservation.InvalidReservationCreating;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IPersonRepository;
 import com.kodat.complexhotelsystem.interfaces.Irepository.IReservationRepository;
@@ -12,6 +13,7 @@ import com.kodat.complexhotelsystem.interfaces.Irepository.IRoomRepository;
 import com.kodat.complexhotelsystem.interfaces.Iservices.IReservationService;
 import com.kodat.complexhotelsystem.interfaces.Iservices.Imapper.IReservationMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,7 @@ public class ReservationService implements IReservationService {
     private final IRoomRepository roomRepository;
     private final IReservationMapper mapper;
     private final IPersonRepository personRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     @Override
@@ -81,7 +84,9 @@ public class ReservationService implements IReservationService {
 
                     reservation.setRoom(r);
 
-                    return mapper.toReservationDto(reservationRepository.createOrEditReservation(reservation));
+                    ReservationDto created = mapper.toReservationDto(reservationRepository.createOrEditReservation(reservation));
+                    eventPublisher.publishEvent(new ReservationCreatedEvent(reservation.getPerson().getEmail(), created));
+                    return created;
                 }
             }
             throw new InvalidReservationCreating("Can't find empty room for reservation try again later!");
