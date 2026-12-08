@@ -144,6 +144,14 @@ hotel.stay-services.schedules.horizont.max-guests=6
 
 Service keys are `horizont`, `panorama`, `pool`, `sauna`, `massage` and `fitness`. Capacity means tables for restaurants and participants for wellness. Set capacity to `0` to disable new bookings for a service. Times are local to the hotel (`Europe/Prague`).
 
+## Daily restaurant menus
+
+The public menu endpoint is `GET /api/restaurants/HORIZONT/menu?date=2026-12-08`. Use `PANORAMA` for the other restaurant. The API returns the dishes in serving order and their image IDs. `GET /api/restaurants/menu-images/{id}` serves the JPEG bytes stored in the database.
+
+On startup, the backend imports any missing example menus from the two weekly rotations in `infrastructure/src/main/resources/restaurant-menu`. It stores each of the six photos once as binary data in `restaurant_menu_image` and reuses them across dishes. To skip the import when initializing a database, set `hotel.restaurant-menu.seed-samples=false`.
+
+A row in `restaurant_menu` with a `menu_date` and an empty `weekday` takes precedence over the weekly example for that restaurant and date. Its courses are stored in `restaurant_menu_dish` with positions starting at zero. An empty dated menu suppresses the example and displays the unpublished-menu message for that date.
+
 ## Project Status
 
 The project is currently under active development.
